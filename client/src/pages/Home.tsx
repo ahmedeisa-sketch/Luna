@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Send, Loader2 } from 'lucide-react';
+import { Send, Loader2, Mic, Volume2, Square } from 'lucide-react';
 import { trpc } from '@/lib/trpc';
-import { useQueryClient } from '@tanstack/react-query';
 
 interface Message {
   id: string;
@@ -17,13 +16,17 @@ export default function Home() {
     {
       id: '0',
       role: 'assistant',
-      content: 'مرحباً بك، أنا أحمد. إنه لمن دواعي سروري أن أقابلك. كيف يمكنني مساعدتك اليوم؟',
+      content: 'مرحباً بك، أنا أحمد. مساعدتك الشخصية الذكية والمرحة. كيف يمكنني مساعدتك اليوم؟',
       timestamp: new Date(),
     },
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -34,6 +37,99 @@ export default function Home() {
   }, [messages]);
 
   const chatMutation = trpc.chat.sendMessage.useMutation();
+  const transcribeMutation = trpc.voice.transcribe.useMutation();
+
+  // Voice recording handler
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        try {
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
+          
+          // Upload audio to storage
+          const formData = new FormData();
+          formData.append('file', audioBlob, 'recording.wav');
+          
+          // Upload to S3 via storage endpoint
+          const uploadResponse = await fetch('/api/storage/upload', {
+            method: 'POST',
+            body: formData,
+          }).catch(() => null);
+          
+          if (uploadResponse?.ok) {
+            const uploadData = await uploadResponse.json();
+            const audioUrl = uploadData.url;
+            
+            // Transcribe the audio
+            try {
+              const transcription = await transcribeMutation.mutateAsync({
+                audioUrl,
+                language: 'ar', // Default to Arabic, can be auto-detected
+              });
+              
+              if (transcription.text) {
+                setInput(transcription.text);
+              }
+            } catch (transcribeError) {
+              console.error('Transcription failed:', transcribeError);
+            }
+          } else {
+            console.log('Audio recording completed. Manual transcription not available in this build.');
+          }
+        } catch (error) {
+          console.error('Error processing recording:', error);
+        }
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+    } catch (error) {
+      console.error('Error accessing microphone:', error);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  // Text-to-speech handler
+  const playVoiceResponse = async (messageId: string, text: string) => {
+    // Cancel any previous speech
+    window.speechSynthesis.cancel();
+    
+    setPlayingMessageId(messageId);
+    try {
+      // Use browser's native speech synthesis
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = /[\u0600-\u06FF]/.test(text) ? 'ar-SA' : 'en-US';
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      
+      utterance.onend = () => setPlayingMessageId(null);
+      utterance.onerror = (event) => {
+        console.error('Speech synthesis error:', event.error);
+        setPlayingMessageId(null);
+      };
+      
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      console.error('Error playing voice:', error);
+      setPlayingMessageId(null);
+    }
+  };
 
   const sendMessage = async () => {
     if (!input.trim() || isLoading) return;
@@ -63,7 +159,7 @@ export default function Home() {
         const assistantMessage: Message = {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
-          content: typeof response.response === 'string' ? response.response : 'I appreciate your words, truly.',
+          content: typeof response.response === 'string' ? response.response : 'كيف أساعدك؟',
           timestamp: new Date(),
         };
         setMessages((prev) => [...prev, assistantMessage]);
@@ -89,7 +185,7 @@ export default function Home() {
         <div className="max-w-2xl mx-auto">
           <h1 className="text-3xl sm:text-4xl font-bold text-blue-900 mb-2">Ahmed</h1>
           <p className="text-sm sm:text-base text-amber-600 font-semibold uppercase tracking-wider">
-            Your Kind & Romantic Companion
+            Your Smart Personal Assistant
           </p>
           <p className="text-xs sm:text-sm text-blue-800 mt-3 italic">
             Created by Ahmed Eisa • Smartest Person in Abu Dhabi
@@ -112,6 +208,17 @@ export default function Home() {
               }`}
             >
               <p className="text-sm sm:text-base leading-relaxed break-words">{message.content}</p>
+              {message.role === 'assistant' && (
+                <button
+                  onClick={() => playVoiceResponse(message.id, message.content)}
+                  disabled={playingMessageId !== null && playingMessageId !== message.id}
+                  className="mt-2 flex items-center gap-1 text-xs opacity-70 hover:opacity-100 disabled:opacity-40 transition-opacity"
+                  title="Play voice response"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  {playingMessageId === message.id ? 'Playing...' : 'Listen'}
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -142,6 +249,23 @@ export default function Home() {
             disabled={isLoading}
             className="flex-1 bg-white/60 backdrop-blur-md border-blue-200/50 rounded-full px-6 py-3 text-blue-900 placeholder-blue-400 focus:bg-white focus:border-amber-300 focus:outline-none transition-all"
           />
+          {isRecording ? (
+            <Button
+              onClick={stopRecording}
+              className="bg-red-500 hover:bg-red-600 text-white rounded-full p-3 transition-all"
+              title="Stop recording"
+            >
+              <Square className="w-5 h-5" />
+            </Button>
+          ) : (
+            <Button
+              onClick={startRecording}
+              className="bg-blue-500 hover:bg-blue-600 text-white rounded-full p-3 transition-all"
+              title="Start voice recording"
+            >
+              <Mic className="w-5 h-5" />
+            </Button>
+          )}
           <Button
             onClick={sendMessage}
             disabled={isLoading || !input.trim() || chatMutation.isPending}

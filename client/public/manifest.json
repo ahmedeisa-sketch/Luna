@@ -1,7 +1,7 @@
 {
-  "name": "Ahmed - Your Kind Companion",
+  "name": "Ahmed - Your Smart Personal Assistant",
   "short_name": "Ahmed",
-  "description": "A romantic, poetic AI companion created by Ahmed Eisa. Chat with warmth and emotion.",
+  "description": "A smart, funny, and helpful AI personal assistant created by Ahmed Eisa. Chat with intelligence and humor.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -10,42 +10,18 @@
   "scope": "/",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "https://d2xsxph8kpxj0f.cloudfront.net/310519663157805875/m5cKJMzDUTEidUyqwPrWJd/icon-192-4YvAzNg3ZZqJHJG3P5j2DM.webp",
       "sizes": "192x192",
-      "type": "image/png",
+      "type": "image/webp",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "https://d2xsxph8kpxj0f.cloudfront.net/310519663157805875/m5cKJMzDUTEidUyqwPrWJd/icon-512-DYYVTedRTqbicm6eisbMAb.webp",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/webp",
       "purpose": "any"
-    },
-    {
-      "src": "/icon-192-maskable.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ],
-  "screenshots": [
-    {
-      "src": "/screenshot-1.png",
-      "sizes": "540x720",
-      "type": "image/png",
-      "form_factor": "narrow"
-    },
-    {
-      "src": "/screenshot-2.png",
-      "sizes": "1080x1440",
-      "type": "image/png",
-      "form_factor": "narrow"
-    }
-  ]
+  "categories": ["productivity", "utilities"],
+  "screenshots": []
 }

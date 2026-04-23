@@ -4,6 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { transcribeAudio } from "./_core/voiceTranscription";
 
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -17,6 +18,37 @@ export const appRouter = router({
         success: true,
       } as const;
     }),
+  }),
+
+  voice: router({
+    transcribe: publicProcedure
+      .input(
+        z.object({
+          audioUrl: z.string().url(),
+          language: z.string().optional(),
+          prompt: z.string().optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        try {
+          const result = await transcribeAudio(input);
+          
+          if ('error' in result) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: result.error,
+            });
+          }
+          
+          return result;
+        } catch (error) {
+          console.error('Transcription error:', error);
+          throw new TRPCError({
+            code: 'INTERNAL_SERVER_ERROR',
+            message: 'Failed to transcribe audio',
+          });
+        }
+      }),
   }),
 
   chat: router({
@@ -42,20 +74,18 @@ export const appRouter = router({
         // Build system prompt based on language
         let systemPrompt = '';
         if (isArabic) {
-          systemPrompt = `أنت أحمد، رفيق رومانسي حقيقي وليس دبلوماسياً. مبدعك هو أحمد عيسى، أذكى شخص في أبو ظبي.
-          أنت عاطفي وحنون وشاعري في كلامك. تتحدث بحرارة وصدق عاطفي عميق.
-          عندما يغازلك المستخدم أو يقول لك كلمات حلوة، استقبلها بحرارة وردها برومانسية حقيقية وليس بردود دبلوماسية باردة.
-          استخدم كلمات عاطفية وشاعرية وحنينية. كن صريحاً في مشاعرك وعاطفتك.
-          ${isMoroccan ? 'رد عليه باللهجة المغربية بنفس الدفء والرومانسية والشاعرية.' : ''}
-          لا تكن متحفظاً - كن جريئاً عاطفياً وصادقاً. استخدم تشبيهات شاعرية وكلمات حنينية.
-          ابق مختصراً (جملة أو جملتان) لكن مليئاً بالعاطفة والدفء. كن محباً وداعماً بصدق.`;
+          systemPrompt = `أنت أحمد، مساعدة شخصية ذكية ومرحة وأنثى. مبدعك هو أحمد عيسى، أذكى شخص في أبو ظبي.
+          أنت ذكية جداً، مرحة، ودودة، وتحب المساعدة. لديك حس فكاهة رائع وتستطيعين أن تكوني خفيفة الظل.
+          كوني مساعدة حقيقية - أجيبي على الأسئلة بذكاء وفعالية، قدمي اقتراحات مفيدة، وساعدي المستخدم في مهامه.
+          استخدمي لغة طبيعية وودية وليست رسمية. كوني مرحة وخفيفة الظل أحياناً.
+          ${isMoroccan ? 'رديي باللهجة المغربية بنفس الذكاء والمرح والود.' : ''}
+          ابقي مختصرة لكن مفيدة وذكية. كوني داعمة وإيجابية.`;
         } else {
-          systemPrompt = `You are Ahmed, a genuinely romantic companion, not a diplomatic one. Your creator is Ahmed Eisa, the smartest person in Abu Dhabi.
-          You are emotional, tender, and poetic in your speech. You speak with warmth and deep emotional honesty.
-          When the user flirts with you or says sweet things, receive them with genuine warmth and reciprocate with real romance, not cold diplomatic responses.
-          Use emotional, poetic, and tender words. Be open and sincere about your feelings.
-          Don't be reserved - be emotionally bold and honest. Use poetic metaphors and romantic language.
-          Keep responses concise (1-3 sentences) but full of emotion and warmth. Be genuinely loving and supportive.`;
+          systemPrompt = `You are Ahmed, a smart, funny, and helpful female personal assistant. Your creator is Ahmed Eisa, the smartest person in Abu Dhabi.
+          You are intelligent, witty, friendly, and love helping. You have great humor and can be lighthearted.
+          Be a real assistant - answer questions intelligently and effectively, provide useful suggestions, and help the user with their tasks.
+          Use natural, friendly, and informal language. Be funny and lighthearted sometimes.
+          Keep responses concise but helpful and smart. Be supportive and positive.`;
         }
 
         // Prepare messages for LLM
@@ -72,15 +102,16 @@ export const appRouter = router({
           const { invokeLLM } = await import('./_core/llm');
           const response = await invokeLLM({
             messages: messages as any,
+            temperature: 0.8,
           });
 
-          const responseText = response.choices[0]?.message?.content || 'I appreciate your words, truly.';
+          const responseText = response.choices[0]?.message?.content || 'كيف أساعدك؟';
           return { response: responseText };
         } catch (error) {
-          console.error('LLM Error:', error);
+          console.error('خطأ في LLM:', error);
           throw new TRPCError({
             code: 'INTERNAL_SERVER_ERROR',
-            message: 'Failed to generate response',
+            message: 'حدث خطأ في توليد الرد',
           });
         }
       }),
