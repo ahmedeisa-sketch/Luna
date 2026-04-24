@@ -16,7 +16,7 @@ export default function Home() {
     {
       id: '0',
       role: 'assistant',
-      content: 'أهلاً وسهلاً! أنا لونا، مساعدتك الشخصية. أنا هنا عشان أساعدك في كل حاجة. إيه اللي أقدر أعمله ليك النهاردة؟',
+      content: 'أهلاً! أنا لونا. تمام التمام؟',
       timestamp: new Date(),
     },
   ]);
