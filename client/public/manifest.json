@@ -1,11 +1,12 @@
 {
-  "name": "Ahmed - Your Smart Personal Assistant",
-  "short_name": "Ahmed",
-  "description": "A smart, funny, and helpful AI personal assistant created by Ahmed Eisa. Chat with intelligence and humor.",
+  "name": "Luna - Your Smart Personal Assistant",
+  "short_name": "Luna",
+  "description": "Luna - Your smart, funny, and helpful Egyptian AI personal assistant created by Ahmed Eisa. Chat with intelligence and humor.",
   "start_url": "/",
   "display": "standalone",
+  "prefer_related_applications": false,
   "background_color": "#ffffff",
-  "theme_color": "#D4AF37",
+  "theme_color": "#ADD8E6",
   "orientation": "portrait-primary",
   "scope": "/",
   "icons": [

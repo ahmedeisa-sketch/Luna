@@ -121,11 +121,21 @@ export default function Home() {
     try {
       const utterance = new SpeechSynthesisUtterance(text);
       
-      // Use Egyptian Arabic voice (ar-EG)
+      // Use Egyptian Arabic voice (ar-EG) with female voice preference
       utterance.lang = 'ar-EG';
       utterance.rate = 0.95;
-      utterance.pitch = 1.1;
+      utterance.pitch = 1.2; // Higher pitch for female voice
       utterance.volume = 1;
+      
+      // Try to select a female voice
+      const voices = window.speechSynthesis.getVoices();
+      const egyptianFemaleVoice = voices.find(
+        (v) => v.lang.startsWith('ar') && v.name.toLowerCase().includes('female')
+      ) || voices.find((v) => v.lang.startsWith('ar')) || voices[0];
+      
+      if (egyptianFemaleVoice) {
+        utterance.voice = egyptianFemaleVoice;
+      }
       
       utterance.onend = () => setPlayingMessageId(null);
       utterance.onerror = (event) => {
@@ -202,7 +212,7 @@ export default function Home() {
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-amber-400 to-amber-300 flex items-center justify-center shadow-lg overflow-hidden">
               <img 
-                src="https://d2xsxph8kpxj0f.cloudfront.net/310519663157805875/m5cKJMzDUTEidUyqwPrWJd/luna-avatar-profile.jpg"
+                src="/manus-storage/1000200507_cc41a178.png"
                 alt="Luna"
                 className="w-full h-full object-cover"
                 onError={(e) => {
