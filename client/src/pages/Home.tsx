@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Send, Loader2, Mic, Volume2, Square } from 'lucide-react';
+import { Send, Loader2, Mic, Volume2, Square, Settings } from 'lucide-react';
 import { trpc } from '@/lib/trpc';
 
 interface Message {
@@ -16,7 +16,7 @@ export default function Home() {
     {
       id: '0',
       role: 'assistant',
-      content: 'مرحباً بك، أنا أحمد. مساعدتك الشخصية الذكية والمرحة. كيف يمكنني مساعدتك اليوم؟',
+      content: 'أهلاً وسهلاً! أنا لونا، مساعدتك الشخصية. أنا هنا عشان أساعدك في كل حاجة. إيه اللي أقدر أعمله ليك النهاردة؟',
       timestamp: new Date(),
     },
   ]);
@@ -24,6 +24,8 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
+  const [userName, setUserName] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -35,6 +37,12 @@ export default function Home() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Load user name from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem('lunaUserName');
+    if (saved) setUserName(saved);
+  }, []);
 
   const chatMutation = trpc.chat.sendMessage.useMutation();
   const transcribeMutation = trpc.voice.transcribe.useMutation();
@@ -73,7 +81,7 @@ export default function Home() {
             try {
               const transcription = await transcribeMutation.mutateAsync({
                 audioUrl,
-                language: 'ar', // Default to Arabic, can be auto-detected
+                language: 'ar',
               });
               
               if (transcription.text) {
@@ -83,7 +91,7 @@ export default function Home() {
               console.error('Transcription failed:', transcribeError);
             }
           } else {
-            console.log('Audio recording completed. Manual transcription not available in this build.');
+            console.log('Audio recording completed.');
           }
         } catch (error) {
           console.error('Error processing recording:', error);
@@ -104,18 +112,19 @@ export default function Home() {
     }
   };
 
-  // Text-to-speech handler
+  // Text-to-speech handler with Egyptian Arabic voice
   const playVoiceResponse = async (messageId: string, text: string) => {
     // Cancel any previous speech
     window.speechSynthesis.cancel();
     
     setPlayingMessageId(messageId);
     try {
-      // Use browser's native speech synthesis
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = /[\u0600-\u06FF]/.test(text) ? 'ar-SA' : 'en-US';
-      utterance.rate = 1;
-      utterance.pitch = 1;
+      
+      // Use Egyptian Arabic voice (ar-EG)
+      utterance.lang = 'ar-EG';
+      utterance.rate = 0.95;
+      utterance.pitch = 1.1;
       utterance.volume = 1;
       
       utterance.onend = () => setPlayingMessageId(null);
@@ -178,23 +187,77 @@ export default function Home() {
     }
   };
 
+  const saveName = () => {
+    if (userName.trim()) {
+      localStorage.setItem('lunaUserName', userName);
+      setShowSettings(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 flex flex-col bg-gradient-to-br from-blue-50 via-white to-blue-50 overflow-hidden">
-      {/* Header */}
-      <div className="relative z-10 bg-gradient-to-r from-blue-300 to-blue-200 backdrop-blur-md border-b border-white/20 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="max-w-2xl mx-auto">
-          <h1 className="text-3xl sm:text-4xl font-bold text-blue-900 mb-2">Ahmed</h1>
-          <p className="text-sm sm:text-base text-amber-600 font-semibold uppercase tracking-wider">
-            Your Smart Personal Assistant
-          </p>
-          <p className="text-xs sm:text-sm text-blue-800 mt-3 italic">
-            Created by Ahmed Eisa • Smartest Person in Abu Dhabi
-          </p>
+      {/* Header with Luna's Avatar */}
+      <div className="relative z-10 bg-gradient-to-r from-blue-300 to-blue-200 backdrop-blur-md border-b border-white/20 px-4 py-4 sm:px-6 sm:py-6">
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-amber-400 to-amber-300 flex items-center justify-center shadow-lg overflow-hidden">
+              <img 
+                src="https://d2xsxph8kpxj0f.cloudfront.net/310519663157805875/m5cKJMzDUTEidUyqwPrWJd/luna-avatar-profile.jpg"
+                alt="Luna"
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-blue-900">لونا</h1>
+              <p className="text-xs sm:text-sm text-amber-600 font-semibold uppercase tracking-wider">
+                مساعدتك الشخصية
+              </p>
+              {userName && (
+                <p className="text-xs text-blue-800 mt-1">
+                  مرحباً {userName} 👋
+                </p>
+              )}
+            </div>
+          </div>
+          <Button
+            onClick={() => setShowSettings(!showSettings)}
+            variant="ghost"
+            size="icon"
+            className="text-blue-900 hover:bg-blue-200"
+          >
+            <Settings className="w-5 h-5" />
+          </Button>
         </div>
       </div>
 
+      {/* Settings Panel */}
+      {showSettings && (
+        <div className="bg-blue-100/80 backdrop-blur-md border-b border-blue-200 px-4 py-4 sm:px-6">
+          <div className="max-w-4xl mx-auto">
+            <h3 className="text-sm font-semibold text-blue-900 mb-3">الإعدادات</h3>
+            <div className="flex gap-2">
+              <Input
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                placeholder="اسمك..."
+                className="flex-1 bg-white/60 backdrop-blur-md border-blue-200/50 rounded-lg px-3 py-2 text-blue-900 placeholder-blue-400"
+              />
+              <Button
+                onClick={saveName}
+                className="bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-white rounded-lg"
+              >
+                حفظ
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Messages Container */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 space-y-4 max-w-2xl mx-auto w-full bg-gradient-to-b from-white/50 to-blue-50/10">
+      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 space-y-4 max-w-4xl mx-auto w-full bg-gradient-to-b from-white/50 to-blue-50/10">
         {messages.map((message) => (
           <div
             key={message.id}
@@ -213,10 +276,10 @@ export default function Home() {
                   onClick={() => playVoiceResponse(message.id, message.content)}
                   disabled={playingMessageId !== null && playingMessageId !== message.id}
                   className="mt-2 flex items-center gap-1 text-xs opacity-70 hover:opacity-100 disabled:opacity-40 transition-opacity"
-                  title="Play voice response"
+                  title="اسمعي رد لونا"
                 >
                   <Volume2 className="w-4 h-4" />
-                  {playingMessageId === message.id ? 'Playing...' : 'Listen'}
+                  {playingMessageId === message.id ? 'تشغيل...' : 'اسمع'}
                 </button>
               )}
             </div>
@@ -240,12 +303,12 @@ export default function Home() {
 
       {/* Input Area */}
       <div className="relative z-10 bg-gradient-to-t from-white via-white to-white/80 backdrop-blur-md border-t border-white/20 px-4 py-4 sm:px-6 sm:py-6">
-        <div className="max-w-2xl mx-auto flex gap-3">
+        <div className="max-w-4xl mx-auto flex gap-3">
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Write something beautiful..."
+            placeholder="قول لي حاجة..."
             disabled={isLoading}
             className="flex-1 bg-white/60 backdrop-blur-md border-blue-200/50 rounded-full px-6 py-3 text-blue-900 placeholder-blue-400 focus:bg-white focus:border-amber-300 focus:outline-none transition-all"
           />
@@ -253,7 +316,7 @@ export default function Home() {
             <Button
               onClick={stopRecording}
               className="bg-red-500 hover:bg-red-600 text-white rounded-full p-3 transition-all"
-              title="Stop recording"
+              title="توقف التسجيل"
             >
               <Square className="w-5 h-5" />
             </Button>
@@ -261,7 +324,7 @@ export default function Home() {
             <Button
               onClick={startRecording}
               className="bg-blue-500 hover:bg-blue-600 text-white rounded-full p-3 transition-all"
-              title="Start voice recording"
+              title="ابدأ التسجيل"
             >
               <Mic className="w-5 h-5" />
             </Button>
