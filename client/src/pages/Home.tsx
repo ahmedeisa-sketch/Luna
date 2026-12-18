@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Send, Loader2, Mic, Volume2, Square, Settings } from 'lucide-react';
 import { trpc } from '@/lib/trpc';
+import { applyLunaTheme, loadLunaSettings, type LunaSettings } from '@/lib/lunaSettings';
+import { useLocation } from 'wouter';
 
 interface Message {
   id: string;
@@ -12,6 +14,7 @@ interface Message {
 }
 
 export default function Home() {
+  const [, setLocation] = useLocation();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '0',
@@ -24,8 +27,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
-  const [userName, setUserName] = useState('');
-  const [showSettings, setShowSettings] = useState(false);
+  const [settings, setSettings] = useState<LunaSettings>(loadLunaSettings);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -38,10 +40,10 @@ export default function Home() {
     scrollToBottom();
   }, [messages]);
 
-  // Load user name from localStorage
   useEffect(() => {
-    const saved = localStorage.getItem('lunaUserName');
-    if (saved) setUserName(saved);
+    const loaded = loadLunaSettings();
+    setSettings(loaded);
+    applyLunaTheme(loaded.theme);
   }, []);
 
   const chatMutation = trpc.chat.sendMessage.useMutation();
@@ -122,9 +124,9 @@ export default function Home() {
       const utterance = new SpeechSynthesisUtterance(text);
       
       // Use Egyptian Arabic voice (ar-EG) with female voice preference
-      utterance.lang = 'ar-EG';
-      utterance.rate = 0.95;
-      utterance.pitch = 1.2; // Higher pitch for female voice
+      utterance.lang = settings.language === 'auto' ? 'ar-EG' : settings.language;
+      utterance.rate = settings.voiceRate;
+      utterance.pitch = settings.voicePitch;
       utterance.volume = 1;
       
       // Try to select a female voice
@@ -168,11 +170,17 @@ export default function Home() {
     try {
       const response = await chatMutation.mutateAsync({
         message: userInput,
-        conversationHistory: messages.map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
-      });
+          conversationHistory: messages.map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
+          preferences: {
+            language: settings.language,
+            temperature: settings.temperature,
+            concise: settings.concise,
+            witty: settings.witty,
+          },
+        });
 
       if (response.response) {
         const assistantMessage: Message = {
@@ -182,6 +190,9 @@ export default function Home() {
           timestamp: new Date(),
         };
         setMessages((prev) => [...prev, assistantMessage]);
+        if (settings.autoRead && settings.voiceEnabled) {
+          window.setTimeout(() => playVoiceResponse(assistantMessage.id, assistantMessage.content), 80);
+        }
       }
     } catch (error) {
       console.error('Error sending message:', error);
@@ -194,13 +205,6 @@ export default function Home() {
     if (e.key === 'Enter' && !e.shiftKey && !isLoading) {
       e.preventDefault();
       sendMessage();
-    }
-  };
-
-  const saveName = () => {
-    if (userName.trim()) {
-      localStorage.setItem('lunaUserName', userName);
-      setShowSettings(false);
     }
   };
 
@@ -225,15 +229,15 @@ export default function Home() {
               <p className="text-xs sm:text-sm text-amber-600 font-semibold uppercase tracking-wider">
                 مساعدتك الشخصية
               </p>
-              {userName && (
+              {settings.userName && (
                 <p className="text-xs text-blue-800 mt-1">
-                  مرحباً {userName} 👋
+                  مرحباً {settings.userName} 👋
                 </p>
               )}
             </div>
           </div>
           <Button
-            onClick={() => setShowSettings(!showSettings)}
+            onClick={() => setLocation('/settings')}
             variant="ghost"
             size="icon"
             className="text-blue-900 hover:bg-blue-200"
@@ -242,29 +246,6 @@ export default function Home() {
           </Button>
         </div>
       </div>
-
-      {/* Settings Panel */}
-      {showSettings && (
-        <div className="bg-blue-100/80 backdrop-blur-md border-b border-blue-200 px-4 py-4 sm:px-6">
-          <div className="max-w-4xl mx-auto">
-            <h3 className="text-sm font-semibold text-blue-900 mb-3">الإعدادات</h3>
-            <div className="flex gap-2">
-              <Input
-                value={userName}
-                onChange={(e) => setUserName(e.target.value)}
-                placeholder="اسمك..."
-                className="flex-1 bg-white/60 backdrop-blur-md border-blue-200/50 rounded-lg px-3 py-2 text-blue-900 placeholder-blue-400"
-              />
-              <Button
-                onClick={saveName}
-                className="bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-white rounded-lg"
-              >
-                حفظ
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Messages Container */}
       <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 space-y-4 max-w-4xl mx-auto w-full bg-gradient-to-b from-white/50 to-blue-50/10">
@@ -281,7 +262,7 @@ export default function Home() {
               }`}
             >
               <p className="text-sm sm:text-base leading-relaxed break-words">{message.content}</p>
-              {message.role === 'assistant' && (
+              {message.role === 'assistant' && settings.voiceEnabled && (
                 <button
                   onClick={() => playVoiceResponse(message.id, message.content)}
                   disabled={playingMessageId !== null && playingMessageId !== message.id}

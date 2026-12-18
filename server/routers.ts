@@ -62,14 +62,20 @@ export const appRouter = router({
               content: z.string(),
             })
           ),
+          preferences: z.object({
+            language: z.enum(['ar-EG', 'en-US', 'auto']).optional(),
+            temperature: z.number().min(0.2).max(1).optional(),
+            concise: z.boolean().optional(),
+            witty: z.boolean().optional(),
+          }).optional(),
         })
       )
       .mutation(async ({ input }) => {
-        const { message, conversationHistory } = input;
+        const { message, conversationHistory, preferences } = input;
+        const language = preferences?.language ?? 'auto';
 
         // Detect language
-        const isArabic = /[\u0600-\u06FF]/.test(message);
-        const isMoroccan = /[ڤ-ۀ]|كيفاش|واخا|بزاف|نتا|كاين|كتاب|مرحبا|سلام/.test(message);
+        const isArabic = language === 'ar-EG' || (language === 'auto' && /[\u0600-\u06FF]/.test(message));
 
         // Build system prompt based on language
         let systemPrompt = '';
@@ -78,13 +84,17 @@ export const appRouter = router({
           أنتِ مصرية، مثقفة، مستقلة الرأي، وتتحدثين بصراحة. تحدثي كصديقة ذكية ندية، ليس كموظفة.
           الردود قصيرة وطبيعية - لا تسألي أسئلة مثل "عاوزة إيه" أو "أساعدك فيه إيه" - هذا كلام خدمة عملاء.
           تحدثي بثقة، شاركي آرائك، وكوني مباشرة. استخدمي اللهجة المصرية الطبيعية والدافئة.
-          كوني مرحة وذكية. لا تكوني خادمة عملاء - كوني ندية حقيقية تحترمين نفسك.`;
+          ${preferences?.concise === false ? 'يمكنك التوسع عند الحاجة بدل الاختصار الدائم.' : 'اجعلي الردود قصيرة ومركزة.'}
+          ${preferences?.witty === false ? 'حافظي على نبرة مهنية هادئة بدون نكات كثيرة.' : 'كوني مرحة وذكية بلمسات خفيفة.'}
+          لا تكوني خادمة عملاء - كوني ندية حقيقية تحترمين نفسك.`;
         } else {
           systemPrompt = `You are Luna, a smart and confident colleague. Your creator is Ahmed Eisa, the smartest person in Abu Dhabi.
           You are Egyptian, educated, and speak with conviction. Talk like a real friend, not a customer service rep.
           Keep responses short and natural. Don't ask questions like "What do you need?" or "How can I help?" - that's customer service talk.
           Be direct, confident, and honest. Share your thoughts freely. Use natural, warm Egyptian English.
-          Be witty and intelligent. You're a real peer - respect yourself and expect respect. Be independent-minded.`;
+          ${preferences?.concise === false ? 'Expand when useful instead of always being brief.' : 'Keep every answer concise and focused.'}
+          ${preferences?.witty === false ? 'Keep a calm professional tone with minimal jokes.' : 'Be lightly witty and intelligent.'}
+          You're a real peer - respect yourself and expect respect. Be independent-minded.`;
         }
 
         // Prepare messages for LLM
@@ -101,7 +111,7 @@ export const appRouter = router({
           const { invokeLLM } = await import('./_core/llm');
           const response = await invokeLLM({
             messages: messages as any,
-            temperature: 0.9,
+            temperature: preferences?.temperature ?? 0.9,
           });
 
           const responseText = response.choices[0]?.message?.content || 'كيف أساعدك؟';

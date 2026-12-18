@@ -9,6 +9,10 @@ import viteConfig from "../../vite.config";
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
     middlewareMode: true,
+    // Attach HMR to the same HTTP server as the app. Do not hard-code a
+    // clientPort: the Webdev preview proxy can expose this server on a
+    // different public port for each session (for example, 8328).
+    // With no clientPort, the Vite client uses the current preview origin.
     hmr: { server },
     allowedHosts: true as const,
   };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ahmed-chatbot-v1';
+const CACHE_NAME = 'luna-assistant-v2';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -40,6 +40,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Navigation and development assets must stay fresh so new routes and HMR
+  // updates are never hidden behind an old cached application shell.
+  const requestUrl = new URL(event.request.url);
+  const isFreshRequest = event.request.mode === 'navigate'
+    || requestUrl.pathname.startsWith('/@vite/')
+    || requestUrl.pathname.startsWith('/src/');
+
+  if (isFreshRequest) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((response) => {
       if (response) {
@@ -62,7 +74,7 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           // Return a basic offline page if needed
-          return new Response('Offline - Ahmed is still here for you!', {
+          return new Response('Offline - Luna is still here for you!', {
             status: 503,
             statusText: 'Service Unavailable',
             headers: new Headers({
